@@ -1,7 +1,7 @@
 {
   "name": "pixijs-skills",
-  "version": "1.1.0",
-  "description": "Official PixiJS skills for Claude, Cursor, and other AI agents: PixiJS v8 (Application setup, scene graph, sprites, graphics, text, filters, custom rendering, performance, v7-to-v8 migration) and PixiJS 3D (scenes, glTF models, materials, lights, cameras, post-processing)",
+  "version": "1.2.0",
+  "description": "Official PixiJS skills for Claude, Cursor, and other AI agents: PixiJS v8 (Application setup, scene graph, sprites, graphics, text, filters, custom rendering, performance, v7-to-v8 migration), PixiJS 3D (scenes, glTF models, materials, lights, cameras, post-processing) and PixiJS Sound (music, sound effects, channels, streaming, audio filters)",
   "author": {
     "name": "PixiJS",
     "url": "https://pixijs.com"
@@ -19,7 +19,10 @@
     "scene graph",
     "3d rendering",
     "pixijs 3d",
-    "gltf"
+    "gltf",
+    "audio",
+    "sound effects",
+    "pixijs sound"
   ],
   "logo": "./assets/pixijs-logo.svg",
   "skills": ["skills"]
