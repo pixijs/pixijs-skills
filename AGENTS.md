@@ -1,6 +1,6 @@
 # Guidance for AI Agents Working in This Repo
 
-This repository ships two skills for AI coding agents: **`pixijs`** for PixiJS v8 (`pixi.js`) and **`pixijs-3d`** for PixiJS 3D (`@pixi/3d`). Each is a single skill that routes to reference files.
+This repository ships three skills for AI coding agents: **`pixijs`** for PixiJS v8 (`pixi.js`), **`pixijs-3d`** for PixiJS 3D (`@pixi/3d`) and **`pixijs-sound`** for PixiJS Sound (`@pixi/sound`). Each is a single skill that routes to reference files.
 
 ## Where the content comes from
 
@@ -8,6 +8,7 @@ Each skill folder is synced from its library's repo on each release:
 
 - `skills/pixijs/` from [pixijs/pixijs](https://github.com/pixijs/pixijs) (commits titled `chore: sync skills from pixijs/pixijs@<version>`).
 - `skills/pixijs-3d/` from [pixijs/3d](https://github.com/pixijs/3d) (commits titled `chore: sync skills from pixijs/3d@<ref>`).
+- `skills/pixijs-sound/` from [pixijs/sound](https://github.com/pixijs/sound) (commits titled `chore: sync skills from pixijs/sound@<version>`).
 
 A sync replaces only its own repo's skill folders. Make content changes upstream; a local edit is overwritten by the next sync. Edit this repo's README, plugin configs, examples and Copilot instructions directly.
 
@@ -19,6 +20,8 @@ A sync replaces only its own repo's skill folders. Make content changes upstream
 - **skills/pixijs/references/index.md**: every topic file and sub-page with long-tail keywords (rare options, v7 names, error strings). Agents fall back to it when no router row matches.
 - **skills/pixijs-3d/SKILL.md**: the entry point. Frontmatter, the mental model, a complete starting app, conventions, silent-failure pitfalls, the table that points each job to a reference, and a Three.js name map.
 - **skills/pixijs-3d/references/<job>.md**: one runnable recipe per job (`cameras`, `materials`, `post-processing`, ...). `references/from-threejs/` holds the name tables for porting a Three.js app.
+- **skills/pixijs-sound/SKILL.md**: the entry point. Frontmatter, the main concepts, a quick start, common jobs, silent-failure pitfalls, and links to the references.
+- **skills/pixijs-sound/references/<topic>.md**: one file per topic (`loading-and-sprites`, `channels-and-filters`, `autoplay-and-ios`).
 
 The skills CLI and plugin manifests discover skills by scanning `skills/` for directories that contain `SKILL.md`.
 
@@ -40,7 +43,9 @@ In `pixijs`, in pixijs/pixijs:
 
 In `pixijs-3d`, follow [`docs/skills.md`](https://github.com/pixijs/3d/blob/main/docs/skills.md) in pixijs/3d.
 
-New pixi.js topics go in `pixijs` and new `@pixi/3d` topics in `pixijs-3d`. Don't add skill directories here.
+In `pixijs-sound`, edit `skills/pixijs-sound/` in pixijs/sound.
+
+New pixi.js topics go in `pixijs`, new `@pixi/3d` topics in `pixijs-3d`, and new `@pixi/sound` topics in `pixijs-sound`. Don't add skill directories here.
 
 ## Conventions
 
