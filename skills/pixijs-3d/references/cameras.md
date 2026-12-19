@@ -1,6 +1,6 @@
 # Cameras
 
-Point, aim and drive the view camera: `Camera3D` settings, `OrbitCamera`/`FPSCamera` from `@pixi/3d/extras`, orthographic views, clipping planes and following an object.
+Point, aim and drive the view camera: `Camera3D` settings, `OrbitCamera`/`FPSCamera` from `@pixi/3d/extras`, orthographic views, clipping planes, making room for a UI panel and following an object.
 
 ## Quick Start
 
@@ -135,9 +135,25 @@ new OrbitCamera({
 
 `camera.useOrthographic(size, near, far)` and `camera.usePerspective(fov, near, far)` switch the mode in one call. Any argument you leave out resets to the default (`5` or `60`, `0.1`, `1000`), not to the current value.
 
-## Clipping planes and viewport
+## Clipping planes, viewport and view offset
 
 The camera draws only what lies between `near` (default `0.1`) and `far` (default `1000`). A mesh crossing a plane is cut open with no cap. Depth precision bunches up just past `near`, so raise `near` and lower `far` as far as the scene allows when distant surfaces flicker. `camera.clippingPlane` (a `Plane` in the camera's view space) adds a third cut at any angle and hides everything on the camera's side of it, which a mirror camera uses to skip what lies behind the glass; `PortalPass` sets its own (see `render-to-texture.md`). `camera.viewport.set(x, y, w, h)` (fractions of the view, default `0, 0, 1, 1`) shrinks the picture to part of the view, as for split screen.
+
+`camera.viewOffset` slides the picture without changing its perspective, to centre what the camera looks at in the space a UI panel leaves. It is in fractions of the picture's size (default `0, 0`): `+x` right, `+y` down. Culling, picking, `worldToScreen` and `screenToRay` follow it. A change counts as camera motion, so call `camera.resetHistory()` after a jump when the view has a `MotionBlurEffect`. When `View3D.from` fits the model to the view, it ignores the offset.
+
+```ts
+// Pixels the UI covers along each edge of a view that fills the screen
+const covered = { left: 300, right: 0, top: 0, bottom: 0 };
+app.renderer.on('resize', updateViewOffset);
+updateViewOffset();
+
+function updateViewOffset(): void {
+  camera.viewOffset.set(
+    (covered.left - covered.right) / 2 / app.screen.width,
+    (covered.top - covered.bottom) / 2 / app.screen.height,
+  );
+}
+```
 
 ## FPSCamera
 

@@ -145,7 +145,7 @@ view.fog = null; // off
 - `type` is read-only. Writing `haze.type` is a type error; assign a new object. A new curve recompiles materials.
 - Give `view.background` the fog's colour. Both go through exposure and tone mapping, so they match on screen under any curve. The app's `backgroundColor` is never tone-mapped, so it matches the fog only at `'none'` and exposure 1.
 - A missing `far` means linear fog never shows; a missing `density` means exponential fog never shows.
-- Materials opt out with `new Material3D({ ..., fog: false })`, fixed at construction. Use it for sky domes and water.
+- Materials opt out with `new Material3D({ ..., fog: false })`, fixed at construction. Use it for sky domes and water. Give a sky dome mesh `castShadow: false` too. A directional light's shadow includes every caster between the scene and the light, however far away, so the dome's top would shade the whole scene.
 
 ## Tone mapping and exposure
 

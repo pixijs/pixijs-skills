@@ -19,13 +19,14 @@ Most often hit first. Each line is the fix.
 - HemisphereLight intensity: three divides it by π and the view's `environment` doesn't, so pass `intensity: i / Math.PI`. Directional, point, spot and ambient intensities port 1:1.
 - No light targets: lights shine down their local −Z, so call `light.lookAt(target)` after setting the position and again after every move. An unrotated `DirectionalLight` shines horizontally; three's default shines straight down.
 - Shadows are on by default: `Mesh3D` and `Model3D` cast and receive. Set `castShadow: false` on floors and terrain, which otherwise also stretch the auto-fitted shadow box.
-- `shadow.bias` has the opposite sign: negate three's value or keep the default +0.001. `shadow.mapSize` is the view's `shadowQuality`; the shadow camera box is `shadow.bounds`, a world-space `Box`.
+- `shadow.bias` has the opposite sign: negate three's value or keep the default +0.001. On a spot light it scales with distance, not three's distance squared, so keep the default there. `shadow.mapSize` is the view's `shadowQuality`; the shadow camera box is `shadow.bounds`, a world-space `Box`.
 
 **Time and updates**
 
 - `ticker.deltaTime` counts 60 fps frames: use `ticker.deltaMS / 1000` for getDelta(). `deltaMS` is capped at 100 ms (and scaled by `ticker.speed`), so below 10 fps motion slows; use `ticker.elapsedMS / 1000` where simulated time must keep up with the clock.
 - `OrbitCamera`, `FPSCamera`, `model.player` and `ParticleSystem3D` step themselves on `Ticker.shared`, not `app.ticker`: pass `autoUpdate: false` and call `update(ticker)` from `app.ticker` where three called `controls.update()` or `mixer.update(dt)`.
 - Camera defaults are fov 60 and far 1000 (three: 50 and 2000): set both.
+- A setViewOffset(w, h, x, y, w, h) that shifts the image becomes `camera.viewOffset.set(-x / w, -y / h)`: fractions, not pixels, and the opposite way. One tile of a larger picture needs `camera.zoom` and a different offset.
 
 **Colour and output**
 
@@ -42,19 +43,19 @@ Most often hit first. Each line is the fix.
 - `'blend'` turns depth writes off; for `transparent` with depthWrite: true, set `material.state.depthMask = true` after `alphaMode`, then `mesh.invalidate()`.
 - Images upload without three's `flipY`: `PlaneGeometry({ flipV: true })`; on `CubeGeometry`, `uvTransform: new Matrix(1, 0, 0, -1, 0, 1)`. A `RenderTexture` feed also needs `flipV: true`.
 - Mipmaps are off by default: load tiled or distant textures with `Assets.load({ src, data: { autoGenerateMipmaps: true } })`, or they shimmer.
-- `colorSpace` has no equivalent: base colour and emissive textures always decode as sRGB, every other slot as linear. `repeat` and `offset` become one `material.uvTransform` (a pixi.js `Matrix`) for every texture of that material.
+- `colorSpace` has no equivalent: base colour and emissive textures always decode as sRGB, every other slot as linear. `repeat` and `offset` become one `material.uvTransform` (a pixi.js `Matrix`) for every texture on `uvs`. A texture with `channel = 1` becomes a pair on its option, such as `occlusionTexture: { texture, uvSet: 1 }`, and needs three's `uv1` attribute passed as `uvs1`, or it samples `uvs`.
 - side: BackSide (`state.cullMode = 'front'`) keeps outward normals, so a lit interior goes dark: use `doubleSided: true`.
 
 **Scene graph and models**
 
-- `rotation` and `quaternion` aren't synced: glTF nodes and nodes after `lookAt` keep their rotation in `quaternion`, and `rotation.y += a` throws it away. Spin those with `quaternion.multiply(q.setFromAxisAngle(axis, a))`, or rotate a parent `Container3D`.
+- `rotation` and `quaternion` aren't synced: glTF nodes, nodes after `lookAt` and nodes turned with a `TransformGizmo` keep their rotation in `quaternion`, and `rotation.y += a` throws it away. Spin those with `quaternion.multiply(q.setFromAxisAngle(axis, a))`, or rotate a parent `Container3D`. A TransformControls turn updates three's `rotation`; after a `TransformGizmo` turn, `rotation` still reads the old angles.
 - `getLocalBounds()` is in the node's own space with its own transform left out (Box3.setFromObject is world space): multiply by the scale you apply instead of re-measuring, and set `origin` to pivot a turned model at its feet.
 - No crossFadeTo, `fadeIn` or fadeOut: start the next state at `weight = 0` with `gotoAndPlay(0)` and ramp both weights in the ticker ([models-and-animation](models-and-animation.md)). `play()` stops nothing.
 - Weights are relative shares, so a lone state at 0.3 plays in full, and a finished one-shot stops contributing: start its fade-out before it ends.
 - setColorAt has no equivalent: give `BatchedMesh3D` an `instanceData` field, read it in a shader bit, write it with `setInstanceDataAt` ([instancing](instancing.md)). Every slot also needs `setGeometryAt`, `setMaterialAt` and `setPassesAt`, or it draws nothing.
 - Geometry shapes: `TorusGeometry` lies in XZ (`rotation.x = Math.PI / 2` to match), cylinder and cone default to height 2, capsule `height` includes the caps. There's no `geometry.translate`: move the pivot into the matrix or `origin`.
-- Geometry data is final once constructed: build per-frame vertex edits with `dynamic: true` and call `buffer.update()`.
-- `Points` with a size, colour and alpha ShaderMaterial ports to `ParticleContainer3D.setParticleAt` with no shader: write size 0 into slots freed since the last frame (there's no setDrawRange), call `upload()` once per frame, and order blended containers by their `position` (there's no renderOrder) ([objects-and-animation](from-threejs/objects-and-animation.md#points-and-lines)).
+- Edits to a geometry's arrays don't show on their own: call `geometry.unload()` after an occasional edit, or build it with `dynamic: true` and call `buffer.update()` for per-frame edits ([geometry](geometry.md)).
+- `Points` with a size, colour and alpha ShaderMaterial ports to `ParticleContainer3D.setParticleAt` with no shader: write size 0 into slots freed since the last frame (there's no setDrawRange), call `upload()` once per frame, and order blended containers by setting `container.renderOrder` ([objects-and-animation](from-threejs/objects-and-animation.md#points-and-lines)).
 - Picking: only nodes with `eventMode: 'static'` hit or block, against their bounding box unless `hitVolume: 'geometry'`. `view.screenToRay` takes pixels, not NDC. Listen with `view.on('pointermove', …)` and read `e.target3D` (the view's own `onpointermove` runs before the 3D dispatch), and check `e.button`: `pointertap` fires for every button ([picking-and-input](picking-and-input.md)).
 
 **Effects and lifetime**
@@ -223,7 +224,7 @@ grass.source.style.update();
 view.root.addChild(
   new Mesh3D({
     geometry: new PlaneGeometry({ width: 40, height: 40 }),
-    // texture.repeat lives on the material, for all its textures
+    // texture.repeat lives on the material, for every texture on uvs
     material: new Material3D({ baseColorTexture: grass, roughness: 0.95, uvTransform: new Matrix().scale(8, 8) }),
     rotation: { x: -Math.PI / 2, y: 0, z: 0 },
     castShadow: false, // meshes cast and receive by default
@@ -285,8 +286,8 @@ app.ticker.add((ticker) => {
 
 Open the page for the area you are porting. Each maps Three.js to `@pixi/3d` property by property and ends with what has no equivalent.
 
-| porting                                                                                                                                                                       | page                                                                           |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| renderer, loop and time, scene background and fog, cameras, OrbitControls, PointerLockControls, render targets, EffectComposer and ShaderPass, CSS2D labels, sprites, dispose | [from-threejs/renderer-and-scene.md](from-threejs/renderer-and-scene.md)       |
-| materials and their properties, textures, colour space, lights, shadows                                                                                                       | [from-threejs/materials-and-lights.md](from-threejs/materials-and-lights.md)   |
-| Object3D, maths, BufferGeometry, built-in geometries, InstancedMesh, lines and points, Raycaster, GLTFLoader, AnimationMixer, bones, morph targets                            | [from-threejs/objects-and-animation.md](from-threejs/objects-and-animation.md) |
+| porting                                                                                                                                                                                          | page                                                                           |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
+| renderer, loop and time, scene background and fog, cameras, OrbitControls, PointerLockControls, TransformControls, render targets, EffectComposer and ShaderPass, CSS2D labels, sprites, dispose | [from-threejs/renderer-and-scene.md](from-threejs/renderer-and-scene.md)       |
+| materials and their properties, textures, colour space, lights, shadows                                                                                                                          | [from-threejs/materials-and-lights.md](from-threejs/materials-and-lights.md)   |
+| Object3D, maths, BufferGeometry, built-in geometries, InstancedMesh, lines and points, Raycaster, three-mesh-bvh, GLTFLoader, AnimationMixer, bones, morph targets                               | [from-threejs/objects-and-animation.md](from-threejs/objects-and-animation.md) |

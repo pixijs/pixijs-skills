@@ -143,12 +143,14 @@ const wheels = model.getChildrenByLabel(/^Wheel/, true); // labels are the file'
 
 `traverse` visits the model and every node under it. A search walks the tree, so search once and keep the result. `model.destroy({ children: true })` removes a model and its player but never the source; `await Assets.unload(url)` destroys the source and its textures.
 
+A node with `EXT_mesh_gpu_instancing` loads as a `Container3D` whose first child is a `BatchedMesh3D`, with a slot for each copy of each part, so a `traverse` that looks for `Mesh3D` skips it. `model.materials`, `castShadow` and `receiveShadow` apply to its slots. Reach the batch with `model.getChildByLabel('Trees', true)!.children[0] as BatchedMesh3D`; its `cull` is `'off'` until you set it. On WebGPU, its `'blend'` copies can overlap in the wrong order unless every node above them, the model included, sits at the origin, unturned and unscaled; give them an `alphaMode: 'mask'` copy of the material where the look allows.
+
 ## Dissolve one model
 
 `dissolveBit` from `@pixi/3d/extras` cuts a surface away in noisy holes with a glowing edge, on any material. Add it to copies, so the other models from the source stay whole:
 
 ```ts
-const enemy = new Model3D({ source, castShadow: false, parent: view3d.root });
+const enemy = new Model3D({ source, parent: view3d.root });
 enemy.materials = (material) => material.clone({ extraBits: [dissolveBit] });
 const holeSize = enemy.getLocalBounds().height / 8; // stored units; 0 means 0.25
 for (const material of enemy.materials) {
@@ -169,7 +171,7 @@ app.ticker.add(dissolveStep);
 ```
 
 - `dissolveHoleSize` is in the mesh's stored units, before any scale, so holes stay put as it animates. The 0.25 default suits a model about 2 units tall and speckles a bigger one (the Fox is 80): size it from `getLocalBounds()`, which ignores the model's own scale too.
-- Shadows and outlines draw the whole mesh: build dissolving models with `castShadow: false`, and take a copy out of an outline with `material.disablePass('outline')`.
+- A dissolving model's shadow dissolves with it, but its outline stays a solid silhouette: take a copy out of an outline with `material.disablePass('outline')`.
 
 ## Bones and morph targets
 

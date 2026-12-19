@@ -103,7 +103,7 @@ const boxes = new BatchedMesh3D({
 boxes.setInstanceDataAt(i, 'tint', 1, 0.2, 0.2, 1); // always four numbers; uploads on next render
 ```
 
-For every slot each frame, write into the shared array and call `update()` once. Always read `stride`, `offset` and `fields`; never hard-code them. `boxes.instanceData` throws if the batch was built without the `instanceData` option. The shadow pass doesn't run material bits, so shadows ignore anything a bit does to the shape.
+For every slot each frame, write into the shared array and call `update()` once. Always read `stride`, `offset` and `fields`; never hard-code them. `boxes.instanceData` throws if the batch was built without the `instanceData` option. Shadows follow what a bit does to the shape only when the bit sets `level: 'shape'`; without it they stay at the rest pose.
 
 ```ts
 const { data, stride, offset, fields } = boxes.instanceData;
@@ -131,7 +131,7 @@ app.ticker.add(() => {
 
 ## Spawning and despawning: `setVisibleAt`
 
-Hiding a slot rebuilds nothing, so a pool is how to spawn and despawn: fill every slot (geometry, material, passes) at setup, then `setVisibleAt(i, false)` the spares. Keep `setPassesAt` for setup: it moves the slot in its passes' draw commands and rebuilds its shader when it joins one. The exception is blended slots that stay spare for a long time: the transparent pass still sorts hidden slots every frame, so take those out with `setPassesAt(i, 0)`.
+Hiding a slot rebuilds nothing, so a pool is how to spawn and despawn: fill every slot (geometry, material, passes) at setup, then `setVisibleAt(i, false)` the spares. Keep `setPassesAt` for setup: it moves the slot in its passes' draw commands. The exception is blended slots that stay spare for a long time: the transparent pass still sorts hidden slots every frame, so take those out with `setPassesAt(i, 0)`.
 
 ```ts
 function spawn(x: number, y: number, z: number): number {
@@ -149,11 +149,11 @@ function spawn(x: number, y: number, z: number): number {
 
 A batch does not frustum-cull by default (`cull: 'off'`), whatever the view's setting. Turn it on for batches spread well beyond the screen: `new BatchedMesh3D({ size: 50_000, cull: 'gpu' })` or `forest.cull = 'cpu'` later.
 
-Plain `Mesh3D` nodes that share one geometry, the same kind of material and the same texture sources (frames of one sprite sheet or atlas count as one source) (`new Mesh3D({ geometry: cube, material: palette[i % 4] })` in a loop) are already batched by the view into instanced draws: one per geometry on WebGL whatever the colours, one per material on WebGPU until a geometry needs more than 16. They keep per-node features: picking, `lookAt`, children, animation, and the view's culling (`'gpu'` by default). Reach for `BatchedMesh3D` when you have tens of thousands of copies, rewrite every transform every frame, or need per-instance shader values.
+Plain `Mesh3D` nodes that share one geometry, the same kind of material and the same texture sources (frames of one sprite sheet or atlas count as one source) (`new Mesh3D({ geometry: cube, material: palette[i % 4] })` in a loop) are already batched by the view into instanced draws: one per material, until a geometry needs more than 16, which then draw as one. They keep per-node features: picking, `lookAt`, children, animation, and the view's culling (`'gpu'` by default). Reach for `BatchedMesh3D` when you have tens of thousands of copies, rewrite every transform every frame, or need per-instance shader values.
 
 ## Level of detail
 
-There is no LOD component: build each level's geometry once and set `mesh.geometry` by camera distance. A swap rebuilds the mesh's shader, so change level only once the distance is a band past a threshold, or a mesh hovering at one flips every frame.
+There is no LOD component: build each level's geometry once and set `mesh.geometry` by camera distance. A swap to a geometry with the same attributes keeps the mesh's shader, but it moves the mesh to another instanced draw. So change level only once the distance is a band past a threshold, or a mesh hovering at one flips every frame.
 
 ```ts
 const THRESHOLDS = [16, 24];

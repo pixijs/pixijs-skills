@@ -142,6 +142,7 @@ const leaves = new ParticleSystem3D({
 
 - All flipbook frames must share one `TextureSource` (one sheet, or a `Spritesheet`'s `animations`), because the whole system is drawn in one call.
 - `blendMode` takes `'normal'` (smoke, dust), `'add'` (fire, sparks, magic), `'multiply'` (dark wisps) or `'screen'`. It only applies under the default `alphaMode: 'blend'`. Use `alphaMode: 'mask'` for hard-edged cutouts that write depth and need no sorting.
+- A blended system sorts against other blended meshes as one object at its position. Set `system.renderOrder` higher to draw it after them; it's a property, not a constructor option.
 - `billboard` takes `'spherical'` (default, faces the camera), `'cylindrical'` (stays upright) or `'horizontal'` (lies on the ground). The mesh `billboardMode` property is refused on particles.
 - `spin` is in radians per second and `startRotation` is the starting angle. The node's own `rotation` turns the emitter, not the particles.
 

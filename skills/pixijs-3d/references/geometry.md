@@ -133,12 +133,13 @@ const wall = new Mesh3D({ geometry: new PlaneGeometry(), material: new Material3
 
 `new Geometry3D({ positions, normals, uvs, colors, indices })`, all flat typed arrays, vertex after vertex. Only `positions` is required.
 
-- `positions`, `normals`: `Float32Array`, 3 per vertex. `uvs`: 2 per vertex. `tangents`: 4 per vertex.
+- `positions`, `normals`: `Float32Array`, 3 per vertex. `uvs`, and `uvs1` for textures paired with `uvSet: 1` ([materials](materials.md)): 2 per vertex. `tangents`: 4 per vertex.
 - `colors`: **4 per vertex (RGBA)**, `Float32Array` or normalized `Uint8Array`/`Uint16Array`. Widen RGB yourself. They only tint when the material has `vertexColors: true`, and they are linear light, so mid values look pale: convert sRGB picks with `srgbToLinear`.
 - `indices`: `Uint16Array` or `Uint32Array`, three per triangle. Use `Uint32Array` past 65,535 vertices. Leave it out to draw vertices in order.
 - Front faces are counter-clockwise seen from the side the normals point to (the Quick Start grid: `[a, b, a + 1, a + 1, b, b + 1]` with `b` one row further along +Z faces +Y). Wrong winding makes the mesh vanish from the front; `doubleSided: true` on the material hides the mistake.
 - There is no computeVertexNormals(). Without `normals` everything lights as if the normal were `(0, 0, 1)`. Compute them (central differences for a heightmap) or use `flatShading: true`.
 - `topology: 'line-list'` draws vertex pairs as lines and `'point-list'` draws each vertex as a dot; give them an unlit `FlatMaterial` and `castShadow: false` on the mesh.
+- Lines are 1 px. For wide lines, trails, cables or hair use `new RibbonGeometry({ points, width, widthUnits: 'world' | 'pixels', pointsPerLine, colors })` from `@pixi/3d/extras` on a `Mesh3D` with any material (the ribbon carries its own shader bit in `extraBits`): `points` is flat xyz, `width` a number or one per point, `colors` one RGBA per point; a `'world'` width is in the points' units and scales with the mesh. The strip faces the camera in the vertex shader and casts shadows; give a `'pixels'` ribbon `castShadow: false`. For a trail, build it with `dynamic: true` and call `ribbon.setPoints(points)` each frame with the same point count; writing `positions` directly leaves its direction and uv data stale. Picking can't hit it: give the mesh a box or sphere `hitVolume`.
 - `morphTargets: [{ positions, normals }]` adds blend shapes, each an offset per vertex from the base arrays; the mesh blends them by its `weights` (`mesh.weights![0] = 0.5`).
 - `getAttributeData(geometry, 'aPosition', 3)` reads any attribute back as a new `Float32Array`, however it is stored (`'aNormal'` 3, `'aUV'` 2, `'aTangent'` 4). Use it for CPU work on built-in or loaded geometry; the `positions`/`normals` getters return the data as stored.
 
@@ -146,7 +147,7 @@ A `Mesh3D` can start without either part (`new Mesh3D({ parent: view3d.root })`)
 
 ## Changing vertices after creation
 
-A normal geometry is copied into shared GPU buffers the first time it draws, and **later edits never show**. For a one-off change, build a new geometry and assign `mesh.geometry`. For per-frame edits construct it with `dynamic: true` (fixed at construction; built-ins accept it too), write the arrays in place, then call `update()` on the attribute's buffer. Dynamic geometry is never frustum-culled.
+A normal geometry is copied into shared GPU buffers the first time it draws, so **later edits show only after `geometry.unload()`**. For an occasional edit, write the arrays and call it; it also makes the next `geometry.bvh` read refit. Culling and picking keep testing the box the geometry was built with, so construct it with a `bounds3D` option big enough for every edited shape. For per-frame edits construct it with `dynamic: true` (fixed at construction; built-ins accept it too), write the arrays in place, then call `update()` on the attribute's buffer. Dynamic geometry is never frustum-culled.
 
 ```ts
 const water = new PlaneGeometry({ width: 10, height: 10, widthSegments: 48, heightSegments: 48, dynamic: true });
@@ -163,3 +164,20 @@ app.ticker.add((ticker) => {
 ```
 
 Normals are stored quantized (`Int16Array`, 4 per vertex, 32767 = 1) by default. To rewrite them every frame, pass `quantizeNormals: false` with `dynamic: true`, write `geometry.normals as Float32Array`, then call `geometry.attributes.aNormal.buffer.update()`. The `positions` setter needs an array at least as long as the original; you can't grow a geometry.
+
+## A vertex shader step on the geometry: extraBits
+
+When the shape itself needs a vertex step (grass swaying, a strip turning to the camera), put the `ShaderBit` in the geometry's `extraBits`, not the material's: every material that draws the geometry then adds it, and shadows and outlines follow it. Fixed at construction; built-ins accept it too. A loaded model's geometries are already built, so give its materials the bit instead: `model.materials = (m) => m.clone({ extraBits: [swayBit] })`. Give each bit `level: 'shape'`, or shadows and outlines draw the unmoved shape. Put its code only in `vertex` slots and `header`, and give it no `material` bindings or `textures`, since those belong to a material. Read per-vertex values from an attribute the bit declares, such as `aColor1`, which the `colors1` option fills. Read time from `uTime`. Pass a `bounds3D` that holds every place the bit moves a vertex to, or the mesh can vanish near the screen's edge and its shadow can be cut off.
+
+```ts
+const swayBit: ShaderBit = {
+  name: 'grassSway',
+  level: 'shape',
+  // uv.y is 0 at a plane's bottom edge (1 with flipV), so the root stays put
+  // modelMatrix[3] is the mesh's or slot's world position, so blades at different x sway out of step
+  gpu: { vertex: { beforeTransform: 'position.x += sin(global.uTime + modelMatrix[3].x) * 0.1 * uv.y;' } },
+  gl: { vertex: { beforeTransform: 'position.x += sin(uTime + modelMatrix[3].x) * 0.1 * uv.y;' } },
+};
+const blade = new PlaneGeometry({ width: 0.1, height: 1, heightSegments: 4, extraBits: [swayBit] });
+const grass = new Mesh3D({ geometry: blade, material: new Material3D({ baseColor: 0x5a8f3c, doubleSided: true }) });
+```
