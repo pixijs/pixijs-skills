@@ -159,6 +159,7 @@ const view3d = new View3D({ autoResize: true, pipes: [new GridPipe(20, 20)] });
 - `hasDraws` decides whether a pass runs, but `draw` is called in every pass of the pipe's `modes`, so check `options.passBit` in both.
 - Bind `options.cameraData.bindGroup` in every `draw`. On WebGPU a camera matrix copied into your own uniforms holds the last camera written, so every pass draws from that one.
 - Compile once and keep the shader: `compileViewShader` doesn't cache. The shader belongs to one renderer.
+- After a GPU reset, pixi remakes its buffers, textures and shaders from their CPU data. Anything made straight from `renderer.gpu.device`, such as a compute pipeline or a bind group, is gone. Free it in the pipe's `unload`, which the view calls when pixi replaces a lost device, and make it again on its next use.
 - The colour goes to the screen as written, with no lights, fog or tone mapping.
 
 To light, shadow and fog your own vertices like the scene's meshes, compile a material's shader around them with `renderer.material3d.compilePassShader`. That, shadow casting, compute passes, render bundles and scene nodes handled by a pipe (`renderPipeId`) are in the Draw pipes guide; find it in `https://3d.pixijs.download/release/docs/llms.txt`.
